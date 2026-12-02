@@ -1,0 +1,99 @@
+#include <ti/getcsc.h>
+#include <graphlib.h>
+#include <stdbool.h>
+#include <stdlib.h>
+
+// Screen dimensions for TI-84 Plus CE (320x240, 8-bit color)
+#define SCREEN_WIDTH  320
+#define SCREEN_HEIGHT 240
+
+// Simple player and ball structure definitions
+typedef struct {
+    int x, y;
+    int vx, vy;
+} Player;
+
+typedef struct {
+    int x, y;
+    bool active;
+} Ball;
+
+void main(void) {
+    // Initialize graphics mode (320x240, 256 colors)
+    gfx_Begin();
+    gfx_SetPalette(gfx_default_palette, sizeof_gfx_default_palette, 0);
+    gfx_FillScreen(0); // Black background
+
+    Player player = {50, 120, 0, 0};
+    Ball ball = {0, 0, false};
+    int score = 0;
+    
+    bool running = true;
+    while(running) {
+        // Handle key inputs
+        uint8_t key = os_GetCSC();
+        if (key == sk_Clear) {
+            running = false;
+        } else if (key == sk_Up && player.y > 20) {
+            player.y -= 4;
+        } else if (key == sk_Down && player.y < SCREEN_HEIGHT - 30) {
+            player.y += 4;
+        } else if (key == sk_Left && player.x > 20) {
+            player.x -= 4;
+        } else if (key == sk_Right && player.x < SCREEN_WIDTH - 100) {
+            player.x += 4;
+        } else if (key == sk_2nd && !ball.active) {
+            // Shoot ball from player position towards the hoop
+            ball.x = player.x + 12;
+            ball.y = player.y + 4;
+            ball.active = true;
+        }
+
+        // Update ball position if active
+        if (ball.active) {
+            ball.x += 8;
+            // Check for hoop collision zone (approximate rim coordinates: x=260, y=80)
+            if (ball.x >= 255 && ball.x <= 265 && ball.y >= 75 && ball.y <= 85) {
+                score += 2;
+                ball.active = false;
+            } else if (ball.x > SCREEN_WIDTH) {
+                ball.active = false; // Missed shot off screen
+            }
+        }
+
+        // Clear screen buffer for next frame
+        gfx_FillScreen(0);
+
+        // Draw Court Elements
+        // Half court line / floor
+        gfx_SetColor(220); // Light gray
+        gfx_Line(0, 200, SCREEN_WIDTH, 200);
+
+        // Draw Hoop on the right side
+        gfx_SetColor(240); // Orange rim color index
+        gfx_FillRectangle(260, 80, 4, 12); // Backboard
+        gfx_Line(250, 92, 260, 92);        // Rim
+
+        // Draw Player Sprite (representing a pixel-art athlete)
+        gfx_SetColor(15); // White/Player color
+        gfx_FillRectangle(player.x, player.y, 12, 20);
+
+        // Draw Ball if active
+        if (ball.active) {
+            gfx_SetColor(224); // Orange ball color
+            gfx_Circle(ball.x, ball.y, 3);
+        }
+
+        // Display current score text
+        gfx_SetTextXY(10, 10);
+        gfx_SetTextConfig(gfx_text_transparent);
+        gfx_PrintString("SCORE: ");
+        gfx_PrintInt(score, 2);
+
+        // Swap buffer to screen to prevent flicker
+        gfx_SwapDraw();
+    }
+
+    // Clean up graphics mode on exit
+    gfx_End();
+}
